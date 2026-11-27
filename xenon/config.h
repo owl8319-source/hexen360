@@ -7,7 +7,7 @@
 #define PACKAGE_TARNAME "crispy-doom"
 #define PACKAGE_VERSION "7.2"
 // Hexen 360's own version, shown on the title screen (hexen/h2_main.c); keep CMakeLists.txt's VERSION the same.
-#define HEXEN360_VERSION "0.1"
+#define HEXEN360_VERSION "0.2"
 #define PACKAGE_STRING "Hexen 360 " HEXEN360_VERSION " (Crispy Doom 7.2)"
 #define PROGRAM_PREFIX "crispy-"
 

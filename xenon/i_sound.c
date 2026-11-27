@@ -5,7 +5,8 @@
 // thread, with Chocolate Doom's panning and Hexen's pitch variation.
 //
 // Music: Chocolate Doom's OPL (AdLib) player, i_oplmusic.c, as Hexen sounded on a Sound Blaster, its chip emulated
-// by Nuked OPL3 and added into the same mix (xenon/opl_xsdk.c).
+// by Nuked OPL3 and added into the same mix (xenon/opl_xsdk.c); or the CD's tracks, ripped to files, decoded on a
+// thread of their own and added into the mix too (xenon/i_cdmus.c).
 
 #include "config.h"
 
@@ -18,6 +19,7 @@
 
 #include "deh_str.h"
 #include "doomtype.h"
+#include "i_cdmus.h"
 #include "i_sound.h"
 #include "i_system.h"
 #include "m_argv.h"
@@ -110,8 +112,10 @@ static int snd_mport = 0;
 
 // The mixer, on SDL's audio thread, which holds the stream's lock while it runs.
 
-// The music, added into the mix after the sound effects: the OPL chip (xenon/opl_xsdk.c), when music is on.
+// The music, added into the mix after the sound effects: the OPL chip (xenon/opl_xsdk.c), when music is on, and the
+// CD's tracks (xenon/i_cdmus.c), when they're on. Only one of them plays at a time (hexen/s_sound.c).
 static void (*music_generator)(int32_t *mix, int frames) = NULL;
+static void (*cd_generator)(int32_t *mix, int frames) = NULL;
 
 static void MixChannels(int16_t *out, int frames)
 {
@@ -156,6 +160,11 @@ static void MixChannels(int16_t *out, int frames)
     if (music_generator != NULL)
     {
         music_generator(mix, frames);
+    }
+
+    if (cd_generator != NULL)
+    {
+        cd_generator(mix, frames);
     }
 
     for (int i = 0; i < frames * MIX_CHANNELS; i++)
@@ -453,6 +462,21 @@ int I_SetMusicGenerator(void (*generator)(int32_t *mix, int frames))
     return true;
 }
 
+// Sets or clears the CD music's generator (xenon/i_cdmus.c); false if there's no mixer.
+int I_SetCDMusicGenerator(void (*generator)(int32_t *mix, int frames))
+{
+    if (stream == NULL)
+    {
+        return generator == NULL;
+    }
+
+    LockStream();
+    cd_generator = generator;
+    UnlockStream();
+
+    return true;
+}
+
 void I_InitMusic(void)
 {
     if (M_CheckParm("-nomusic") > 0 || M_CheckParm("-nosound") > 0)
@@ -591,6 +615,8 @@ void I_InitTimidityConfig(void)
 void I_BindSoundVariables(void)
 {
     M_BindIntVariable("snd_musicdevice",         &snd_musicdevice);
+    // The CD's tracks, as files, in place of the AdLib music (xenon/i_cdmus.c).
+    M_BindIntVariable("music_cd",                &music_cd);
     M_BindIntVariable("snd_sfxdevice",           &snd_sfxdevice);
     M_BindIntVariable("snd_sbport",              &snd_sbport);
     M_BindIntVariable("snd_sbirq",               &snd_sbirq);

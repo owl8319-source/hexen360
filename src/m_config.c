@@ -803,6 +803,13 @@ static default_t extra_defaults_list[] =
     CONFIG_VARIABLE_INT(smooth_pixel_scaling),
 #ifdef HEXEN360
     CONFIG_VARIABLE_INT(display_size),
+
+    //!
+    // Hexen 360: if non-zero, the CD's tracks play, from OGG or MP3 files in the music folder beside the .xex
+    // (music/track02.ogg and on), in place of the AdLib music; a track with no file plays as AdLib.
+    //
+
+    CONFIG_VARIABLE_INT(music_cd),
 #endif
 
     //!

@@ -109,6 +109,49 @@ static boolean ShouldRestartCDTrack(void)
 //
 //==========================================================================
 
+#ifdef HEXEN360
+static void StopAdLibSong(void);
+static void PlayLastSong(void);
+// Whether the CD track playing loops: one that loops and stops couldn't be played (S_UpdateSounds).
+static boolean cd_current_loop = false;
+
+// Hexen 360: the CD's tracks are files (xenon/i_cdmus.c), which loop by themselves, and a track with no file
+// returns false here, so the caller plays the AdLib song in its place.
+static boolean StartCDTrack(int track, boolean loop)
+{
+    if (track <= 0)
+    {
+        return false;
+    }
+
+    // Already playing? If so, don't bother.
+    if (track == cd_current_track && I_CDMusIsPlaying())
+    {
+        return true;
+    }
+
+    if (I_CDMusPlayLoop(track, loop) != 0)
+    {
+        return false;
+    }
+
+    StopAdLibSong();
+    cd_current_track = track;
+    cd_current_loop = loop;
+    cd_track_end_time = 0;
+    return true;
+}
+
+// Stops the CD track, for the AdLib song to play.
+static void StopCDTrack(void)
+{
+    if (cd_current_track != 0)
+    {
+        I_CDMusPlayLoop(0, false);
+        cd_current_track = 0;
+    }
+}
+#else
 static boolean StartCDTrack(int track, boolean loop)
 {
     // Already playing? If so, don't bother.
@@ -136,6 +179,7 @@ static boolean StartCDTrack(int track, boolean loop)
 
     return true;
 }
+#endif
 
 //==========================================================================
 //
@@ -143,12 +187,25 @@ static boolean StartCDTrack(int track, boolean loop)
 //
 //==========================================================================
 
+#ifdef HEXEN360
+// The song asked for last, a map's or one by name, for when CD music is turned on or off (S_SetCDMusic).
+static int last_song_map = 0;
+static char last_song_name[16];
+static boolean last_song_loop = true;
+#endif
+
 void S_StartSong(int song, boolean loop)
 {
     char *songLump;
     int lumpnum;
     int length;
     int track;
+
+#ifdef HEXEN360
+    last_song_map = song;
+    last_song_name[0] = '\0';
+    last_song_loop = loop;
+#endif
 
     // If we're in CD music mode, play a CD track, instead:
     if (cdmusic)
@@ -163,10 +220,21 @@ void S_StartSong(int song, boolean loop)
             track = P_GetMapCDTrack(gamemap);
         }
 
+#ifdef HEXEN360
+        // Hexen 360: a track with no file plays the map's AdLib song instead, below.
+        if (StartCDTrack(track, loop))
+        {
+            return;
+        }
+        StopCDTrack();
+    }
+    {
+#else
         StartCDTrack(track, loop);
     }
     else
     {
+#endif
         if (song == Mus_Song)
         {                       // don't replay an old song
             return;
@@ -249,6 +317,11 @@ void S_StartSongName(const char *songLump, boolean loop)
     {
         return;
     }
+#ifdef HEXEN360
+    M_StringCopy(last_song_name, songLump, sizeof(last_song_name));
+    last_song_map = 0;
+    last_song_loop = loop;
+#endif
     if (cdmusic)
     {
         cdTrack = 0;
@@ -279,6 +352,17 @@ void S_StartSongName(const char *songLump, boolean loop)
 			cdTrack = P_GetCDStartTrack();
 		}
 */
+#ifdef HEXEN360
+        // Hexen 360: a song with no CD track, or no file for its track, plays as AdLib, below.
+        if (cdTrack != 0 && StartCDTrack(cdTrack, loop))
+        {
+            cd_custom_track = 0;
+            return;
+        }
+        StopCDTrack();
+    }
+    {
+#else
         if (cdTrack != 0)
         {
             cd_custom_track = 0;
@@ -287,6 +371,7 @@ void S_StartSongName(const char *songLump, boolean loop)
     }
     else
     {
+#endif
         if (RegisteredSong)
         {
             I_StopSong();
@@ -657,6 +742,14 @@ void S_SoundLink(mobj_t * oldactor, mobj_t * newactor)
 
 void S_PauseSound(void)
 {
+#ifdef HEXEN360
+    // Either may be playing, with CD music on (a track with no file plays as AdLib).
+    if (cdmusic)
+    {
+        I_CDMusStop();
+    }
+    I_PauseSong();
+#else
     if (cdmusic)
     {
         I_CDMusStop();
@@ -665,6 +758,7 @@ void S_PauseSound(void)
     {
         I_PauseSong();
     }
+#endif
 }
 
 //==========================================================================
@@ -675,6 +769,13 @@ void S_PauseSound(void)
 
 void S_ResumeSound(void)
 {
+#ifdef HEXEN360
+    if (cdmusic)
+    {
+        I_CDMusResume();
+    }
+    I_ResumeSong();
+#else
     if (cdmusic)
     {
         I_CDMusResume();
@@ -683,6 +784,7 @@ void S_ResumeSound(void)
     {
         I_ResumeSong();
     }
+#endif
 }
 
 //==========================================================================
@@ -708,6 +810,16 @@ void S_UpdateSounds(mobj_t * listener)
     {
         StartCDTrack(cd_current_track, true);
     }
+
+#ifdef HEXEN360
+    // Hexen 360: a looping track only stops when its file couldn't be played (xenon/i_cdmus.c), which then counts as
+    // no file: the song plays again, as AdLib.
+    if (cdmusic && cd_current_track != 0 && cd_current_loop && !I_CDMusIsPlaying())
+    {
+        cd_current_track = 0;
+        PlayLastSong();
+    }
+#endif
 
     if (snd_MaxVolume == 0)
     {
@@ -819,6 +931,14 @@ void S_Init(void)
 
     I_PrecacheSounds(S_sfx, NUMSFX);
 
+#ifdef HEXEN360
+    // Hexen 360: the CD's tracks, as files in the music folder, when the setting is on (music_cd; xenon/i_cdmus.c).
+    if (music_cd)
+    {
+        cdmusic = (I_CDMusInit() != -1);
+        S_SetMusicVolume();
+    }
+#else
     // Attempt to setup CD music
     if (snd_musicdevice == SNDDEVICE_CD)
     {
@@ -844,6 +964,7 @@ void S_Init(void)
 
         I_CDMusPrintStartup();
     }
+#endif
 }
 
 //==========================================================================
@@ -911,6 +1032,24 @@ boolean S_GetSoundPlayingInfo(mobj_t * mobj, int sound_id)
 
 void S_SetMusicVolume(void)
 {
+#ifdef HEXEN360
+    // Both, with CD music on: a track with no file plays as AdLib.
+    if (cdmusic)
+    {
+        I_CDMusSetVolume(snd_MusicVolume * 16); // 0-255
+    }
+    I_SetMusicVolume(snd_MusicVolume * 8);
+    if (snd_MusicVolume == 0)
+    {
+        I_PauseSong();
+        MusicPaused = true;
+    }
+    else if (MusicPaused)
+    {
+        I_ResumeSong();
+        MusicPaused = false;
+    }
+#else
     if (cdmusic)
     {
         I_CDMusSetVolume(snd_MusicVolume * 16); // 0-255
@@ -935,7 +1074,61 @@ void S_SetMusicVolume(void)
         }
         MusicPaused = false;
     }
+#endif
 }
+
+#ifdef HEXEN360
+//==========================================================================
+//
+// Hexen 360: stops the AdLib song, for a CD track to play.
+//
+//==========================================================================
+
+static void StopAdLibSong(void)
+{
+    if (RegisteredSong)
+    {
+        I_StopSong();
+        I_UnRegisterSong(RegisteredSong);
+        RegisteredSong = NULL;
+    }
+    Mus_Song = -1;
+}
+
+//==========================================================================
+//
+// Hexen 360: turns CD music on or off as the game runs (the menu's Music setting), and plays the song asked for
+// last again the new way.
+//
+//==========================================================================
+
+void S_SetCDMusic(boolean on)
+{
+    StopCDTrack();
+    StopAdLibSong();
+    cd_custom_track = 0;
+
+    cdmusic = on && I_CDMusInit() != -1;
+    S_SetMusicVolume();
+    PlayLastSong();
+}
+
+// Plays the song asked for last again, a map's or one by name.
+static void PlayLastSong(void)
+{
+    if (last_song_name[0] != '\0')
+    {
+        char name[sizeof(last_song_name)];
+
+        M_StringCopy(name, last_song_name, sizeof(name));
+        S_StartSongName(name, last_song_loop);
+    }
+    else if (last_song_map != 0)
+    {
+        S_StartSong(last_song_map, last_song_loop);
+    }
+}
+#endif
 
 //==========================================================================
 //

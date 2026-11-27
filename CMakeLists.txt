@@ -38,4 +38,4 @@ target_link_libraries(hexen PRIVATE SDL3::SDL3-static)
 xsdk_add_shaders(hexen xenon/blit.vert xenon/blit.frag)
 # A title ID of its own ("HX36"; Heretic 360's is "H360"), not the one every xsdk title without one shares, and the
 # name Aurora and the dashboard show.
-xsdk_add_xex(hexen TITLE_ID 0x48583336 NAME "Hexen" VERSION 0.1.0.0)
+xsdk_add_xex(hexen TITLE_ID 0x48583336 NAME "Hexen" VERSION 0.2.0.0)

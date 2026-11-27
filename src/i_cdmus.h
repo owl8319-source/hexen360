@@ -18,6 +18,8 @@
 #ifndef __ICDMUS__
 #define __ICDMUS__
 
+#include "doomtype.h"
+
 #define CDERR_NOTINSTALLED   10 // MSCDEX not installed
 #define CDERR_NOAUDIOSUPPORT 11 // CD-ROM Doesn't support audio
 #define CDERR_NOAUDIOTRACKS  12 // Current CD has no audio tracks
@@ -37,5 +39,15 @@ int I_CDMusSetVolume(int volume);
 int I_CDMusFirstTrack(void);
 int I_CDMusLastTrack(void);
 int I_CDMusTrackLength(int track);
+
+#ifdef HEXEN360
+// Hexen 360: the CD's tracks, ripped to OGG or MP3 files in a music folder beside the .xex (xenon/i_cdmus.c).
+// Plays the track, looping or not; 0 stops the music. -1 if there's no file for it.
+int I_CDMusPlayLoop(int track, boolean loop);
+// Whether a track is playing (a track not looping stops at its end).
+boolean I_CDMusIsPlaying(void);
+// The setting: the CD's tracks in place of the AdLib music, where there are files for them.
+extern int music_cd;
+#endif
 
 #endif

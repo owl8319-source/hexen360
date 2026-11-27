@@ -137,14 +137,52 @@ lighting, translucency, freelook, the crosshair and more.
 The game is always drawn the right shape on the 720p display (Hexen's 200 lines shown as 240, as on a PC's 4:3
 monitor) and scaled to the console's output.
 
+## CD music
+
+Hexen came on CD with its music on the disc as audio tracks, recorded from a Roland Sound Canvas. Rip the tracks from
+your own disc to OGG Vorbis (or MP3), put them in a `music` folder beside `hexen.xex`, and turn on **Options > More >
+Music: CD**:
+
+```
+Hdd1:\Homebrew\Hexen\
+    hexen.xex
+    hexen.wad
+    music\
+        track02.ogg
+        track03.ogg
+        ...
+        track22.ogg
+```
+
+The files are named by the disc's own track numbers, starting at **track02**: track 1 is the disc's data. Some rippers
+number the audio tracks from 1; if yours did, rename each file one up (the log says so when it finds a track 1 and no
+track 2). `Track 02.ogg`, `track_2.mp3` and the like are found too, in any case.
+
+- **Which track plays where** is Hexen's own choice, from its MAPINFO: each map has its track, and so do the title,
+  the intermission between hubs and the finales. The disc doesn't hold every song, so some maps share a track, as they
+  did on a PC.
+- **A track with no file**, or a file the game can't play, plays that song as AdLib instead, so a partial rip still
+  has music everywhere.
+- **OGG loops cleanly;** MP3 leaves a short gap where each song starts again (MP3 encoders pad the start and end), so
+  OGG (quality 6 or so) is the better choice. Any sample rate and mono or stereo play; the game makes them 48 kHz.
+- **Music volume** works on the CD tracks as on the AdLib music, and the setting changes as the game runs. It's kept
+  in `crispy-hexen.cfg` as `music_cd`.
+- **Deathkings' CD tracks don't match its maps' songs:** its MAPINFO's track numbers were never matched to its music,
+  so with CD music on, its maps play other songs than their AdLib ones, as on a PC.
+- `hexen.log` names each track as it starts (`cdmus: track 13, music/track13.ogg, ...`) and each song that plays as
+  AdLib for want of a file.
+
+The folder is listed once, when CD music is first turned on, so a missing track never waits on the hard drive. Each
+track is read whole and decoded on a thread of its own on another core, a little ahead of the sound mixer: the game
+never waits on the drive or the decoder.
+
 ## What this version does and doesn't do yet
 
 - **Does:** Hexen and Deathkings with Crispy's options; sound effects; music, as Hexen sounded on a Sound Blaster
-  (AdLib OPL, emulated by Nuked OPL3); the controller; settings, saves and hubs; a developer cheat menu.
+  (AdLib OPL, emulated by Nuked OPL3), or the CD's tracks from your own rip; the controller; settings, saves and hubs; a
+  developer cheat menu.
 - **Not yet:** Hexen's 640x480 startup screen (the game starts straight to the title, as with `-nograph` on a PC); an
-  icon for Aurora (xsdk's `.xex` packer can't put one in yet); CD music (the OPL plays the music).
-- **Not yet run on a console:** this first version was played through on a PC (menus, a new game, saving, hub travel,
-  quick save and load, INFO), with the Xbox 360 layer as Heretic 360 0.8.4 has it.
+  icon for Aurora (xsdk's `.xex` packer can't put one in yet).
 
 ## Layout
 
@@ -159,7 +197,10 @@ monitor) and scaled to the console's output.
   `blit.frag`), the controller (vibration too) and sound through SDL3 (`i_joystick.c`, `i_sound.c`), the console's
   keyboard and Guide through xsdk's XAM calls (`i_xam.c`, `i_joystick.c`), the timer, system and start (`i_timer.c`,
   `i_system.c`, `i_main.c`), headers that replace Crispy Doom's SDL2 ones, and stubs for what's left out (`stubs.c`:
-  networking, the text-mode startup screen, the exit screen, and for Hexen its 640x480 startup screen and CD music).
+  networking, the text-mode startup screen, the exit screen, and for Hexen its 640x480 startup screen). For Hexen's CD
+  music, `i_cdmus.c` plays the ripped tracks, through the decoders in `cdmus_decode.c`.
+- `third_party/` has the CD music's decoders, each one file: stb_vorbis (OGG Vorbis, v1.25) and dr_mp3 (MP3, v0.7.4),
+  both public domain.
   `opl_xsdk.c` runs the music's OPL chip inside the sound mixer.
 
 ### What changed in Crispy Doom's code
@@ -167,7 +208,8 @@ monitor) and scaled to the console's output.
 All under the `HEXEN360` define. The shared files (`src/*.c`, `opl/`) have Heretic 360's changes, unchanged:
 
 - `src/m_config.c`: the settings beside the `.xex`; `display_size`, `joystick_dead_zone`, `joystick_always_run`,
-  `joystick_vibration` and the `joystick_button_<button>` actions, kept in `crispy-hexen.cfg`.
+  `joystick_vibration`, the `joystick_button_<button>` actions and `music_cd`, kept in `crispy-hexen.cfg`.
+- `src/i_cdmus.h`: `I_CDMusPlayLoop` and `I_CDMusIsPlaying`, for the CD music's files (`xenon/i_cdmus.c`).
 - `src/aes_prng.c`, `src/midifile.c`: SDL3's byte swapping names; `MIDI_LoadMemory` reads a song from memory.
 - `src/w_file.c`: `W_OpenFile` reads the whole WAD into memory first (`xenon/w_file_memory.c`).
 - `src/i_oplmusic.c`: songs converted and read in memory; `src/m_misc.c`: temporary files in `game:`.
@@ -182,10 +224,13 @@ Hexen's own code (`src/hexen/`), with Heretic 360's changes made the Hexen way:
   and load screens' names are read at startup and when the page changes, from one listing of the save folder, each
   save's time read with its name; the console's keyboard names saves (`xenon/i_xam.c`); the bumpers turn the save and
   Crispness pages, and the save screen says LB / RB; quick save and quick load on any button; INFO's first page is the
-  controls page; `MN_JumpingOn` (always, in Hexen), `MN_SystemUIOpened`.
+  controls page; Options > More has Music, AdLib or CD; `MN_JumpingOn` (always, in Hexen), `MN_SystemUIOpened`.
 - `sv_save.c` (Hexen's own, for its hubs): clearing and copying a save slot lists the save folder once for the slot's
   map files, rather than looking for each of the 99 a slot may have. Hexen does that as each map starts, as games are
   saved and as they're loaded, and on the console each file looked for and not found can wait on the hard drive.
+- `s_sound.c`: CD music from files when `music_cd` is on; a track with no file, or one that can't play, plays the
+  song as AdLib instead; the player loops the tracks, not Hexen's timer; `S_SetCDMusic` turns CD music on or off as the
+  game runs, playing the song again the new way; pausing and the music volume work on both.
 - `g_game.c`: logs how long each level takes to load; includes `<math.h>`.
 - `am_map.c`: the map's controller buttons and scrolling.
 - `p_inter.c`, `p_pspr.c`: vibration when hurt, picking up (wherever the screen flashes for it) and firing (by class
@@ -200,6 +245,10 @@ Jumping needs nothing added: Hexen has it, carried in the ticcmd's `arti` (`AFLA
 
 ## Changes
 
+- **0.2:** CD music: the tracks of Hexen's CD, ripped to OGG or MP3 files in a `music` folder, in place of the AdLib
+  music (Options > More > Music), any song without a file playing as AdLib. It was played through on a PC (each kind
+  of file, the loops, the setting switched as the game runs, a missing file and one that isn't audio); it hasn't run
+  on a console yet.
 - **0.1:** first version: Crispy Doom 7.2's Hexen with Heretic 360 0.8.4's port and changes, and Deathkings from the
   New Game menu when `hexdd.wad` is beside `hexen.wad`.
 

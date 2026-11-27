@@ -4,12 +4,10 @@
 //   there is no network module (net_sdl.c is SDL2_net's), no dedicated server and no waiting-for-players screen.
 // - The ENDOOM-style exit screen and the text-mode startup screen (textscreen, SDL2's).
 // - Hexen's 640x480 startup screen (i_videohr.c, SDL2's): the game starts without it, as with -nograph on a PC.
-// - Hexen's CD music (i_cdmus.c, which on a PC is only a notice now): the music is the OPL's.
 
 #include <stdio.h>
 
 #include "doomtype.h"
-#include "i_cdmus.h"
 #include "i_endoom.h"
 #include "i_system.h"
 #include "i_videohr.h"
@@ -200,55 +198,4 @@ void I_BlackPaletteHR(void)
 boolean I_CheckAbortHR(void)
 {
     return false;
-}
-
-// Hexen's CD music (hexen/s_sound.c): no CD, so its init fails and the OPL plays the music.
-
-int cd_Error;
-
-int I_CDMusInit(void)
-{
-    return -1;
-}
-
-void I_CDMusPrintStartup(void)
-{
-}
-
-int I_CDMusPlay(int track)
-{
-    (void) track;
-    return 0;
-}
-
-int I_CDMusStop(void)
-{
-    return 0;
-}
-
-int I_CDMusResume(void)
-{
-    return 0;
-}
-
-int I_CDMusSetVolume(int volume)
-{
-    (void) volume;
-    return 0;
-}
-
-int I_CDMusFirstTrack(void)
-{
-    return 0;
-}
-
-int I_CDMusLastTrack(void)
-{
-    return 0;
-}
-
-int I_CDMusTrackLength(int track_num)
-{
-    (void) track_num;
-    return 0;
 }

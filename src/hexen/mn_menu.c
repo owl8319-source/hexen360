@@ -33,6 +33,9 @@
 #include "p_local.h"
 #include "r_local.h"
 #include "s_sound.h"
+#ifdef HEXEN360
+#include "i_cdmus.h"
+#endif
 #include "v_video.h"
 #include "am_map.h"
 
@@ -141,6 +144,7 @@ static void SCMouseSensiY(int option);
 static void SCMouseInvertY(int option);
 #ifdef HEXEN360
 static void SCJoyTurn(int option);
+static void SCMusicType(int option);
 static void SCJoyLook(int option);
 static void SCJoyDeadZone(int option);
 static void SCJoyInvert(int option);
@@ -456,13 +460,21 @@ static MenuItem_t Options2Items[] = {
     {ITT_LRFUNC, "SFX VOLUME", SCSfxVolume, 0, MENU_NONE},
     {ITT_EMPTY, NULL, NULL, 0, MENU_NONE},
     {ITT_LRFUNC, "MUSIC VOLUME", SCMusicVolume, 0, MENU_NONE},
-    {ITT_EMPTY, NULL, NULL, 0, MENU_NONE}
+    {ITT_EMPTY, NULL, NULL, 0, MENU_NONE},
+#ifdef HEXEN360
+    // Hexen 360: the AdLib music, or the CD's tracks from files (xenon/i_cdmus.c).
+    {ITT_LRFUNC2, "MUSIC :", SCMusicType, 0, MENU_NONE},
+#endif
 };
 
 static Menu_t Options2Menu = {
     90, 20,
     DrawOptions2Menu,
+#ifdef HEXEN360
+    7, Options2Items,
+#else
     6, Options2Items,
+#endif
     0,
     MENU_OPTIONS
 };
@@ -1572,6 +1584,9 @@ static void DrawOptions2Menu(void)
     DrawSlider(&Options2Menu, 1, 14, screenblocks - 3);
     DrawSlider(&Options2Menu, 3, 16, snd_MaxVolume);
     DrawSlider(&Options2Menu, 5, 16, snd_MusicVolume);
+#ifdef HEXEN360
+    MN_DrTextB(music_cd ? "CD" : "ADLIB", 196, Options2Menu.y + 6 * ITEM_HEIGHT);
+#endif
 }
 
 //---------------------------------------------------------------------------
@@ -2089,6 +2104,13 @@ static void SCInfo(int option)
 #ifdef HEXEN360
 // What DrawSlider shows beside the next slider it draws, if set.
 static char slider_shown[8];
+
+// Hexen 360: the AdLib music or the CD's tracks (Options > More > Music), switched at once.
+static void SCMusicType(int option)
+{
+    music_cd = !music_cd;
+    S_SetCDMusic(music_cd);
+}
 
 // Hexen 360: the Controller menu. The speeds are Crispy's joystick sensitivities, 1 to 16 (10 as Crispy starts); the
 // dead zone a percentage of a stick's travel, 5 to 35 in steps of 2.

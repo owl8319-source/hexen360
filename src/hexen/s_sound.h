@@ -84,6 +84,10 @@ void S_ResumeSound(void);
 void S_UpdateSounds(mobj_t * listener);
 void S_StartSong(int song, boolean loop);
 void S_StartSongName(const char *songLump, boolean loop);
+#ifdef HEXEN360
+// Hexen 360: CD music on or off as the game runs (the menu's Music setting).
+void S_SetCDMusic(boolean on);
+#endif
 void S_Init(void);
 void S_GetChannelInfo(SoundInfo_t * s);
 void S_SetMusicVolume(void);

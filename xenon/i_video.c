@@ -3,9 +3,11 @@
 // Hexen draws each frame into I_VideoBuffer, SCREENWIDTH x SCREENHEIGHT bytes of palette indexes: 320x200, or
 // 640x400 with Crispy's high resolution, and wider with its widescreen (I_GetScreenDimensions). I_FinishUpdate turns
 // them into colours through the palette, uploads them into a texture and has the GPU draw it, point sampled, on a quad
-// in the middle of the 1280x720 display, shaped as Crispy's aspect_ratio_correct shows it on a PC: 4:3, 960x720 with
-// black bars either side, or the display's full 16:9 in widescreen. xsdk scales the 720p frame to the console's
-// output. Crispy's menu changes the resolution and widescreen as the game runs (I_ReInitGraphics).
+// in the middle of the display, shaped as Crispy's aspect_ratio_correct shows it on a PC: 4:3, 960x720 with black bars
+// either side, or the display's full 16:9 in widescreen. On a widescreen screen the display is 1280x720, which xsdk
+// scales to the console's output; on a 4:3 one (a CRT, or the dashboard's normal display) it's the kernel's own
+// 640x480, which fills the screen, where xsdk's 720p would show the 16:9 frame letterboxed, between black bars above
+// and below (OpenGPU). Crispy's menu changes the resolution and widescreen as the game runs (I_ReInitGraphics).
 
 #include "config.h"
 
@@ -283,10 +285,31 @@ static void OpenGPU(void)
         I_Error("I_InitGraphics: xsdk_gpu_alloc failed");
     }
 
-    status = xsdk_present_open(XSDK_DISPLAY_720P, BUFFERS, SWAP_INTERVAL, &display_width, &display_height);
-    if (!NT_SUCCESS(status))
+    // A 4:3 screen gets the kernel's 4:3 mode, which fills it; xsdk's 720p mode would letterbox the 16:9 frame there,
+    // and a 4:3 picture in it would have black bars on every side. Interlaced outputs (480i, 1080i) get the kernel's
+    // mode from xsdk either way.
     {
-        I_Error("I_InitGraphics: xsdk_present_open failed: 0x%08X", (unsigned) status);
+        VIDEO_MODE video;
+        XsdkDisplayMode mode;
+
+        VdQueryVideoMode(&video);
+        mode = video.is_widescreen ? XSDK_DISPLAY_720P : XSDK_DISPLAY_KERNEL;
+
+        status = xsdk_present_open(mode, BUFFERS, SWAP_INTERVAL, &display_width, &display_height);
+        if (!NT_SUCCESS(status) && mode == XSDK_DISPLAY_KERNEL)
+        {
+            printf("display: the kernel's 4:3 mode failed (0x%08X), so 1280x720 letterboxed\n", (unsigned) status);
+            mode = XSDK_DISPLAY_720P;
+            status = xsdk_present_open(mode, BUFFERS, SWAP_INTERVAL, &display_width, &display_height);
+        }
+        if (!NT_SUCCESS(status))
+        {
+            I_Error("I_InitGraphics: xsdk_present_open failed: 0x%08X", (unsigned) status);
+        }
+
+        printf("display: %ux%u, for a %s screen at %ux%u%s\n", (unsigned) display_width, (unsigned) display_height,
+               video.is_widescreen ? "widescreen" : "4:3", (unsigned) video.display_width,
+               (unsigned) video.display_height, video.is_interlaced ? " interlaced" : "");
     }
 
     screen_width = (int) display_width;
@@ -657,7 +680,12 @@ void I_GetScreenDimensions(void)
                 h = 9;
                 break;
             default:
-                // RATIO_MATCH_SCREEN: the console's display.
+                // RATIO_MATCH_SCREEN: the console's display, 16:9 or 4:3 (OpenGPU).
+                if (screen_width > 0 && screen_height > 0)
+                {
+                    w = screen_width;
+                    h = screen_height;
+                }
                 break;
         }
 

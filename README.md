@@ -134,8 +134,11 @@ Crispy's options are under **Options > Crispness**, as in Crispy Hexen on a PC: 
 640x400), aspect ratio (match screen: true widescreen), uncapped frame rate, smooth pixel scaling, brightmaps, smooth
 lighting, translucency, freelook, the crosshair and more.
 
-The game is always drawn the right shape on the 720p display (Hexen's 200 lines shown as 240, as on a PC's 4:3
-monitor) and scaled to the console's output.
+The game is always drawn the right shape (Hexen's 200 lines shown as 240, as on a PC's 4:3 monitor). On a widescreen
+TV it's drawn on a 1280x720 display, scaled to the console's output. On a 4:3 screen (a CRT, or the dashboard's display
+set to normal rather than widescreen) it's drawn on the console's own 640x480 display, which fills the screen, and
+**match screen** gives a 4:3 picture there; the other aspect ratios still show with black bars, as they would on a 4:3
+monitor. `hexen.log` says which: `display: 640x480, for a 4:3 screen at 640x480`.
 
 ## CD music
 
@@ -245,7 +248,9 @@ Jumping needs nothing added: Hexen has it, carried in the ticcmd's `arti` (`AFLA
 
 ## Changes
 
-- **0.2:** CD music: the tracks of Hexen's CD, ripped to OGG or MP3 files in a `music` folder, in place of the AdLib
+- **0.2:** 4:3 screens: a CRT at 480p, or any screen the dashboard calls normal rather than widescreen, gets the
+  console's own 640x480 display, which fills it, and match screen draws a 4:3 picture there. Before, the 16:9 frame
+  was letterboxed on such a screen, and with the aspect ratio off the picture had black bars on every side. CD music: the tracks of Hexen's CD, ripped to OGG or MP3 files in a `music` folder, in place of the AdLib
   music (Options > More > Music), any song without a file playing as AdLib. It was played through on a PC (each kind
   of file, the loops, the setting switched as the game runs, a missing file and one that isn't audio); it hasn't run
   on a console yet.
